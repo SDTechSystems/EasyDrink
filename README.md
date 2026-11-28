@@ -11,6 +11,7 @@ This repository adapts FreeKasir for Spanish-speaking businesses, with Spanish a
 - Record stock movements and stock counts, and calculate weighted-average product costs.
 - Track customer balances, business expenses and supplier information.
 - Review sales, transaction history and daily closing reports, with spreadsheet exports.
+- Export an Excel workbook for the income tax return: sales by month, category and product, purchases, opening and closing inventory, write-offs, expenses and receivables. These are support figures, not official bookkeeping.
 - Configure receipt details and print through supported Bluetooth thermal printers.
 - Enable local staff accounts with PINs and permissions.
 
