@@ -1,18 +1,20 @@
 import { useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { captureElement } from '@/lib/capture';
-import { Download, Share2, Printer, Utensils } from 'lucide-react';
+import { Download, Share2, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import type { Transaction, StoreSettings, TransactionItemRecord } from '@/lib/db';
-import { isNativePlatform, printNativeBluetooth, buildReceiptBytes, printKitchenTicketBluetooth, getKitchenTicketESCPOSData } from '@/lib/printer';
+import { isNativePlatform, printNativeBluetooth, buildReceiptBytes } from '@/lib/printer';
 import { getReceiptOptions, screenLogoBox, textLines } from '@/lib/receipt-options';
 import { Capacitor } from '@capacitor/core';
 import { downloadOrShareFile } from '@/lib/file-utils';
 import { CURRENCY_SYMBOL, NUMBER_LOCALE } from '@/lib/currency';
 import { getDateLocale } from '@/i18n';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { customerDebtTotal } from '@/lib/customer-account';
 
 interface ReceiptProps {
   open: boolean;
@@ -33,6 +35,15 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
   const numberLocale = NUMBER_LOCALE;
 
   const rp = (n: number) => `${CURRENCY_SYMBOL} ${n.toLocaleString(numberLocale)}`;
+
+  // Deuda total del cliente: la que tenía al cerrar la venta; para ventas
+  // fiadas anteriores a este dato se calcula con lo que debe hoy.
+  const isDebtSale = (transaction.debtAmount ?? 0) > 0 && !!transaction.customerId;
+  const liveDebtTotal = useLiveQuery(
+    () => (isDebtSale && transaction.customerDebtTotal == null ? customerDebtTotal(transaction.customerId) : Promise.resolve(undefined)),
+    [isDebtSale, transaction.customerId, transaction.customerDebtTotal],
+  );
+  const debtTotal = isDebtSale ? transaction.customerDebtTotal ?? liveDebtTotal : undefined;
 
   const storeName = storeSettings?.storeName || t('receipt.storeFallback');
   const opts = getReceiptOptions(storeSettings);
@@ -132,6 +143,7 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
       storeSettings, 
       paymentMethodName, 
       cashierName,
+      customerDebtTotal: debtTotal,
       language: i18n.language,
     };
 
@@ -157,46 +169,6 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
       const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
       const characteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
       const data = await buildReceiptBytes(printData);
-      
-      for (let i = 0; i < data.length; i += 100) {
-        const chunk = data.slice(i, i + 100);
-        await characteristic.writeValue(chunk);
-      }
-
-      toast.success(t('receipt.toast.printSuccess'));
-      await server.disconnect();
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name !== 'NotFoundError') {
-        toast.error(t('receipt.toast.printFailed'));
-      }
-    }
-  };
-
-  const handlePrintKitchenTicket = async () => {
-    const printData = { transaction, items, cashierName };
-
-    if (isNativePlatform()) {
-      await printKitchenTicketBluetooth(printData, toast);
-      return;
-    }
-
-    if (!('bluetooth' in navigator)) {
-      toast.error(t('receipt.toast.bluetoothUnavailable'));
-      return;
-    }
-
-    try {
-      toast.info(t('receipt.toast.searchingPrinter'));
-      // @ts-expect-error Web Bluetooth API is not fully typed in TypeScript
-      const device = await navigator.bluetooth.requestDevice({
-        filters: [{ services: ['000018f0-0000-1000-8000-00805f9b34fb'] }],
-        optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb'],
-      });
-
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
-      const characteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
-      const data = new TextEncoder().encode(getKitchenTicketESCPOSData(printData));
       
       for (let i = 0; i < data.length; i += 100) {
         const chunk = data.slice(i, i + 100);
@@ -306,6 +278,12 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
               <span>{t('receipt.total')}</span>
               <span>{rp(transaction.total)}</span>
             </div>
+            {transaction.creditUsed ? (
+              <div className="flex justify-between">
+                <span>{t('receipt.creditUsed')}</span>
+                <span>-{rp(transaction.creditUsed)}</span>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <span>{t('receipt.paid')}</span>
               <span>{rp(transaction.paymentAmount)}</span>
@@ -321,7 +299,23 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
                 <span>{rp(transaction.change)}</span>
               </div>
             )}
+            {transaction.creditAdded ? (
+              <div className="flex justify-between font-bold">
+                <span>{t('receipt.creditAdded')}</span>
+                <span>{rp(transaction.creditAdded)}</span>
+              </div>
+            ) : null}
           </div>
+
+          {debtTotal ? (
+            <>
+              <div className="border-t border-dashed border-gray-400 my-2" />
+              <div className="flex justify-between font-bold text-xs">
+                <span>{t('receipt.customerDebtTotal')}</span>
+                <span>{rp(debtTotal)}</span>
+              </div>
+            </>
+          ) : null}
 
           <div className="border-t border-dashed border-gray-400 my-2" />
 
@@ -340,7 +334,7 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
         </div>
 
         {/* Action buttons */}
-        <div className="grid grid-cols-4 gap-1 mt-3">
+        <div className="grid grid-cols-3 gap-1 mt-3">
           <Button variant="outline" className="flex flex-col items-center gap-1 h-auto py-3 px-1" onClick={handleDownload} disabled={generating}>
             <Download className="w-4 h-4" />
             <span className="text-[9px]">{t('receipt.download')}</span>
@@ -352,10 +346,6 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
           <Button variant="outline" className="flex flex-col items-center gap-1 h-auto py-3 px-1" onClick={handleBluetoothPrint} disabled={generating}>
             <Printer className="w-4 h-4" />
             <span className="text-[9px]">{t('receipt.print')}</span>
-          </Button>
-          <Button variant="outline" className="flex flex-col items-center gap-1 h-auto py-3 px-1" onClick={handlePrintKitchenTicket} disabled={generating}>
-            <Utensils className="w-4 h-4 text-orange-600" />
-            <span className="text-[9px]">{t('receipt.printKitchen')}</span>
           </Button>
         </div>
 

@@ -24,6 +24,13 @@ export interface WhatsNewFeature {
 
 export const FEATURES: WhatsNewFeature[] = [
   {
+    id: '2026-11-customer-credit',
+    icon: Wallet,
+    iconColor: 'text-success bg-success/10',
+    publishedAt: '2026-11-30',
+    cta: { to: '/customers' },
+  },
+  {
     id: '2026-11-receipt-branding',
     icon: Receipt,
     iconColor: 'text-primary bg-primary/10',
@@ -50,13 +57,6 @@ export const FEATURES: WhatsNewFeature[] = [
     iconColor: 'text-success bg-success/10',
     publishedAt: '2026-11-27',
     cta: { to: '/products' },
-  },
-  {
-    id: '2026-06-kitchen-ticket',
-    icon: Printer,
-    iconColor: 'text-primary bg-primary/10',
-    publishedAt: '2026-06-30',
-    cta: { to: '/cashier' },
   },
   {
     id: '2026-06-cashier-layout',

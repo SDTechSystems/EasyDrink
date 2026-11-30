@@ -2,9 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import ProductThumb from '@/components/ProductThumb';
 import { db, isStockManaged, type Product, type Category, type Transaction, type TransactionItemRecord } from '@/lib/db';
 import { useState, useRef, useEffect } from 'react';
-import { Search, Plus, Minus, ShoppingCart, X, Percent, Tag, CreditCard, Banknote, Check, ScanBarcode, Package as PackageIcon, ClipboardList, Save, Pencil, User, Hash, Trash2, Barcode, Printer } from 'lucide-react';
+import { Search, Plus, Minus, ShoppingCart, X, Percent, Tag, CreditCard, Banknote, Check, ScanBarcode, Package as PackageIcon, ClipboardList, Save, Pencil, User, Hash, Trash2, Barcode, PiggyBank, Wallet } from 'lucide-react';
 import Receipt from '@/components/Receipt';
-import KitchenTicket from '@/components/KitchenTicket';
 import BarcodeScanner from '@/components/BarcodeScanner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,6 +24,7 @@ import LockedPage from '@/components/LockedPage';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CURRENCY_SYMBOL, NUMBER_LOCALE } from '@/lib/currency';
 import { getDateLocale } from '@/i18n';
+import { applyCheckoutCredit, computeCheckout, customerDebtTotal, paymentLabel, creditBalance, CREDIT_METHOD_CATEGORY, ensureCreditPaymentMethod } from '@/lib/customer-account';
 
 interface CartItem {
   product: Product;
@@ -92,6 +92,9 @@ export default function Kasir() {
   const [paymentMethodId, setPaymentMethodId] = useState<string>('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [useDebt, setUseDebt] = useState(false);
+  const [useCredit, setUseCredit] = useState(false);
+  const [keepChange, setKeepChange] = useState(false);
+  const [keepAmount, setKeepAmount] = useState('');
   const [fromHome, setFromHome] = useState(() => initialDraft.fromHome ?? false);
   const [isQuickAdding, setIsQuickAdding] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -110,11 +113,6 @@ export default function Kasir() {
   const [scanInput, setScanInput] = useState('');
   const scanInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
-  const [kitchenTicketOpen, setKitchenTicketOpen] = useState(false);
-  const [kitchenTicketTx, setKitchenTicketTx] = useState<Transaction | null>(null);
-  const [kitchenTicketItems, setKitchenTicketItems] = useState<TransactionItemRecord[]>([]);
 
   // Cashier layout mode settings (default: 'grid')
   const [layoutMode] = useState<'grid' | 'rows'>(() => {
@@ -154,6 +152,9 @@ export default function Kasir() {
     setPaymentMethodId('');
     setPaymentAmount('');
     setUseDebt(false);
+    setUseCredit(false);
+    setKeepChange(false);
+    setKeepAmount('');
     setFromHome(false);
     setCustomerName('');
     setCustomerId(undefined);
@@ -259,21 +260,47 @@ export default function Kasir() {
       : 0;
   const total = Math.max(0, subtotal - txDiscountAmount);
   const paidAmount = Number(paymentAmount) || 0;
-  const checkoutPaidAmount = useDebt ? Math.min(total, Math.max(0, paidAmount)) : paidAmount;
-  const debtAmount = useDebt ? Math.max(0, total - checkoutPaidAmount) : 0;
-  const change = useDebt ? 0 : paidAmount - total;
+  const selectedCustomer = customerId ? customers?.find(c => c.id === customerId) : undefined;
+  const availableCredit = Math.max(0, creditBalance(selectedCustomer));
+  const checkout = computeCheckout({
+    total,
+    paid: paidAmount,
+    useDebt,
+    availableCredit,
+    useCredit: useCredit && availableCredit > 0,
+    keepAsCredit: keepChange && selectedCustomer ? (keepAmount === '' ? Infinity : Number(keepAmount) || 0) : 0,
+  });
+  const checkoutPaidAmount = checkout.cashPaid;
+  const debtAmount = checkout.debtAmount;
+  const change = checkout.change;
+  const salePaymentMethods = paymentMethods?.filter(pm => pm.category !== CREDIT_METHOD_CATEGORY) ?? [];
+
+  const openCheckout = () => {
+    setCheckoutOpen(true);
+    setUseDebt(false);
+    setUseCredit(false);
+    setKeepChange(false);
+    setKeepAmount('');
+    setPaymentMethodId(salePaymentMethods[0]?.id?.toString() ?? '');
+    setPaymentAmount(total.toString());
+    setIsQuickAdding(false);
+  };
+
+  const toggleUseCredit = (checked: boolean) => {
+    setUseCredit(checked);
+    const credit = checked ? Math.min(availableCredit, total) : 0;
+    setPaymentAmount(useDebt ? '0' : String(total - credit));
+    setIsQuickAdding(false);
+  };
   const totalItemDiscount = cart.reduce((sum, item) => sum + getItemDiscountAmount(item), 0);
   const totalProfit = cart.reduce((sum, item) => sum + (item.product.price - item.product.hpp) * item.qty, 0) - totalItemDiscount - txDiscountAmount;
 
   // === Open Bill Operations ===
 
-  const saveOpenBill = async (shouldPrintKitchen: boolean = false) => {
+  const saveOpenBill = async () => {
     if (cart.length === 0) { toast.error(t('cashier.toast.cartEmpty')); return; }
 
     const now = new Date();
-    let savedTxObj: Transaction | null = null;
-    let savedItemsObj: TransactionItemRecord[] = [];
-
     if (editingTxId) {
       // Update existing open bill
       const oldItems = await db.transactionItems.where('transactionId').equals(editingTxId).toArray();
@@ -330,11 +357,6 @@ export default function Kasir() {
 
       const updatedTx = await db.transactions.get(editingTxId);
       toast.success(t('cashier.toast.billUpdated', { receiptNumber: updatedTx?.receiptNumber }));
-
-      if (updatedTx) {
-        savedTxObj = updatedTx;
-        savedItemsObj = itemRecords;
-      }
     } else {
       const receiptNumber = `TX${Date.now()}`;
 
@@ -382,15 +404,6 @@ export default function Kasir() {
       }
 
       toast.success(t('cashier.toast.billSaved', { receiptNumber }));
-
-      savedTxObj = { ...txData, id: txId as number };
-      savedItemsObj = itemRecords;
-    }
-
-    if (shouldPrintKitchen && savedTxObj) {
-      setKitchenTicketTx(savedTxObj);
-      setKitchenTicketItems(savedItemsObj);
-      setKitchenTicketOpen(true);
     }
 
     doFullReset();
@@ -478,7 +491,7 @@ export default function Kasir() {
         toast.error(t('cashier.toast.selectCustomerForDebt'));
         return;
       }
-      if (paidAmount < 0 || paidAmount > total) {
+      if (paidAmount < 0 || paidAmount > checkout.due) {
         toast.error(t('cashier.toast.paymentAmountRange', { symbol: currencySymbol }));
         return;
       }
@@ -486,9 +499,30 @@ export default function Kasir() {
         toast.error(t('cashier.toast.selectPaymentMethod'));
         return;
       }
-    } else if (!paymentMethodId || paidAmount < total) {
+    } else if (!checkout.ready || (checkoutPaidAmount > 0 && !paymentMethodId)) {
       return;
     }
+    if ((checkout.creditUsed > 0 || checkout.creditAdded > 0) && !selectedCustomer?.id) {
+      toast.error(t('cashier.toast.selectCustomerForCredit'));
+      return;
+    }
+
+    const creditMethodId = checkout.creditUsed > 0 && checkoutPaidAmount <= 0 ? await ensureCreditPaymentMethod() : 0;
+    const salePaymentMethodId = checkoutPaidAmount > 0 ? Number(paymentMethodId) : creditMethodId;
+    const creditFields = {
+      creditUsed: checkout.creditUsed || undefined,
+      creditAdded: checkout.creditAdded || undefined,
+    };
+    const settleCredit = async (transactionId: number, receiptNumber: string) => {
+      if (!selectedCustomer?.id) return;
+      await applyCheckoutCredit({
+        customerId: selectedCustomer.id,
+        transactionId,
+        receiptNumber,
+        creditUsed: checkout.creditUsed,
+        creditAdded: checkout.creditAdded,
+      });
+    };
 
     if (editingTxId) {
       // Update existing open bill → paid
@@ -501,9 +535,10 @@ export default function Kasir() {
         discountValue: Number(txDiscountValue) || 0,
         discountAmount: txDiscountAmount,
         total,
-        paymentMethodId: checkoutPaidAmount > 0 ? Number(paymentMethodId) : 0,
+        paymentMethodId: salePaymentMethodId,
         paymentAmount: checkoutPaidAmount,
         change,
+        ...creditFields,
         profit: totalProfit,
         customerId,
         customerName: customerName.trim() || undefined,
@@ -521,7 +556,7 @@ export default function Kasir() {
           customerName: customerName.trim(),
           originalAmount: debtAmount,
           remainingAmount: debtAmount,
-          status: checkoutPaidAmount > 0 ? 'partial' : 'unpaid',
+          status: checkoutPaidAmount + checkout.creditUsed > 0 ? 'partial' : 'unpaid',
           createdAt: new Date(),
           settledAt: null,
         });
@@ -566,7 +601,11 @@ export default function Kasir() {
 
       if (fromHome) await deductHomeStock();
 
+      if (debtAmount > 0) {
+        await db.transactions.update(editingTxId, { customerDebtTotal: await customerDebtTotal(customerId) });
+      }
       const updatedTx = await db.transactions.get(editingTxId);
+      await settleCredit(editingTxId, updatedTx?.receiptNumber ?? '');
       toast.success(t('cashier.toast.transactionSuccess', { receiptNumber: updatedTx?.receiptNumber }));
       setLastTransaction(updatedTx || null);
       setLastTxItems(itemRecords);
@@ -580,9 +619,10 @@ export default function Kasir() {
         discountValue: Number(txDiscountValue) || 0,
         discountAmount: txDiscountAmount,
         total,
-        paymentMethodId: checkoutPaidAmount > 0 ? Number(paymentMethodId) : 0,
+        paymentMethodId: salePaymentMethodId,
         paymentAmount: checkoutPaidAmount,
         change,
+        ...creditFields,
         profit: totalProfit,
         date: new Date(),
         receiptNumber,
@@ -605,7 +645,7 @@ export default function Kasir() {
           customerName: customerName.trim(),
           originalAmount: debtAmount,
           remainingAmount: debtAmount,
-          status: checkoutPaidAmount > 0 ? 'partial' : 'unpaid',
+          status: checkoutPaidAmount + checkout.creditUsed > 0 ? 'partial' : 'unpaid',
           createdAt: new Date(),
           settledAt: null,
         });
@@ -631,6 +671,11 @@ export default function Kasir() {
         await db.products.update(item.product.id!, { stock: item.product.stock - item.qty, updatedAt: new Date() });
       }
       if (fromHome) await deductHomeStock();
+      await settleCredit(txId as number, receiptNumber);
+      if (debtAmount > 0) {
+        txData.customerDebtTotal = await customerDebtTotal(customerId);
+        await db.transactions.update(txId as number, { customerDebtTotal: txData.customerDebtTotal });
+      }
 
       toast.success(t('cashier.toast.transactionSuccess', { receiptNumber }));
       setLastTransaction({ ...txData, id: txId as number });
@@ -638,6 +683,9 @@ export default function Kasir() {
       setReceiptOpen(true);
     }
 
+    if (checkout.creditAdded > 0) {
+      toast.success(t('cashier.toast.changeToCredit', { amount: rp(checkout.creditAdded), name: selectedCustomer?.name ?? '' }));
+    }
     doFullReset();
     setCheckoutOpen(false);
     setCartOpen(false);
@@ -723,13 +771,19 @@ export default function Kasir() {
     if (!openBills.some(b => b.id === editingTxId)) doFullReset();
   }, [openBills, editingTxId]);
 
-  // Open the Open Bills sheet when navigated here from the dashboard
+  // Open the Open Bills sheet when navigated here from the dashboard, or start
+  // a sale for a customer when coming from their profile.
   useEffect(() => {
-    if ((location.state as { openBills?: boolean } | null)?.openBills) {
-      setOpenBillsOpen(true);
-      navigate(location.pathname, { replace: true, state: null });
+    const state = location.state as { openBills?: boolean; customerId?: number; customerName?: string } | null;
+    if (!state) return;
+    if (state.openBills) setOpenBillsOpen(true);
+    if (state.customerId) {
+      setCustomerId(state.customerId);
+      setCustomerName(state.customerName ?? '');
+      toast.info(t('cashier.toast.saleForCustomer', { name: state.customerName ?? '' }));
     }
-  }, [location, navigate]);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate, t]);
 
   // After all hooks: if user can't create transactions, render the locked
   // placeholder instead of the kasir UI. Bottom nav stays visible.
@@ -1045,7 +1099,7 @@ export default function Kasir() {
                 <Button
                   variant="outline"
                   className="flex-1 h-12 text-sm font-semibold"
-                  onClick={() => setSaveConfirmOpen(true)}
+                  onClick={() => saveOpenBill()}
                   disabled={cart.length === 0}
                 >
                   <Save className="w-4 h-4 mr-2" />
@@ -1053,7 +1107,7 @@ export default function Kasir() {
                 </Button>
                 <Button
                   className="flex-1 h-12 text-sm font-semibold"
-                  onClick={() => { setCheckoutOpen(true); setUseDebt(false); setPaymentMethodId(paymentMethods?.[0]?.id?.toString() ?? ''); setPaymentAmount(total.toString()); setIsQuickAdding(false); }}
+                  onClick={openCheckout}
                 >
                   <CreditCard className="w-4 h-4 mr-2" />
                   {t('cashier.buttons.pay')}
@@ -1264,7 +1318,7 @@ export default function Kasir() {
                 <Button
                   variant="outline"
                   className="flex-1 h-12 text-sm font-semibold"
-                  onClick={() => setSaveConfirmOpen(true)}
+                  onClick={() => saveOpenBill()}
                   disabled={cart.length === 0}
                 >
                   <Save className="w-4 h-4 mr-2" />
@@ -1272,7 +1326,7 @@ export default function Kasir() {
                 </Button>
                 <Button
                   className="flex-1 h-12 text-sm font-semibold"
-                  onClick={() => { setCheckoutOpen(true); setUseDebt(false); setPaymentMethodId(paymentMethods?.[0]?.id?.toString() ?? ''); setPaymentAmount(total.toString()); setIsQuickAdding(false); }}
+                  onClick={openCheckout}
                 >
                   <CreditCard className="w-4 h-4 mr-2" />
                   {t('cashier.buttons.pay')}
@@ -1328,36 +1382,20 @@ export default function Kasir() {
                       {bill.tableNumber && <span>🪑 {t('cashier.openBillsSheet.tablePrefix', { number: bill.tableNumber })}</span>}
                       {bill.remarks && <span className="truncate max-w-[120px]">📝 {bill.remarks}</span>}
                     </div>
-                    <div className="space-y-2">
-                      <div className="flex gap-2">
-                        <Button size="sm" className="h-8 text-xs flex-1" onClick={() => loadOpenBill(bill)}>
-                          {t('cashier.openBillsSheet.continue')}
-                        </Button>
-                        {can('delete_transaction') && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs text-destructive border-destructive/30"
-                            onClick={() => handleCancelFromList(bill)}
-                          >
-                            {t('cashier.openBillsSheet.cancel')}
-                          </Button>
-                        )}
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full h-8 text-xs border-primary/30 text-primary hover:bg-primary/5 flex items-center justify-center"
-                        onClick={async () => {
-                          const items = await db.transactionItems.where('transactionId').equals(bill.id!).toArray();
-                          setKitchenTicketTx(bill);
-                          setKitchenTicketItems(items);
-                          setKitchenTicketOpen(true);
-                        }}
-                      >
-                        <Printer className="w-3.5 h-3.5 mr-1" />
-                        {t('cashier.buttons.printKitchen')}
+                    <div className="flex gap-2">
+                      <Button size="sm" className="h-8 text-xs flex-1" onClick={() => loadOpenBill(bill)}>
+                        {t('cashier.openBillsSheet.continue')}
                       </Button>
+                      {can('delete_transaction') && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs text-destructive border-destructive/30"
+                          onClick={() => handleCancelFromList(bill)}
+                        >
+                          {t('cashier.openBillsSheet.cancel')}
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -1377,86 +1415,11 @@ export default function Kasir() {
             <div className="text-center py-3 bg-primary/5 rounded-xl">
               <p className="text-sm text-muted-foreground">{t('cashier.checkout.totalLabel')}</p>
               <p className="text-3xl font-bold text-primary">{rp(total)}</p>
-            </div>
-
-            {storeSettings?.allowDebt && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-                <div>
-                  <p className="text-sm font-semibold">{t('cashier.checkout.debtLabel')}</p>
-                  <p className="text-[10px] text-muted-foreground">{t('cashier.checkout.debtDesc')}</p>
-                </div>
-                <Switch
-                  checked={useDebt}
-                  onCheckedChange={(checked) => {
-                    setUseDebt(checked);
-                    setPaymentAmount(checked ? '0' : total.toString());
-                    setIsQuickAdding(false);
-                  }}
-                />
-              </div>
-            )}
-
-            {cart.some(c => isStockManaged(c.product) && (c.product.stockHome ?? 0) > 0) && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-                <div>
-                  <p className="text-sm font-semibold">{t('cashier.checkout.fromHomeLabel')}</p>
-                  <p className="text-[10px] text-muted-foreground">{t('cashier.checkout.fromHomeDesc')}</p>
-                </div>
-                <Switch checked={fromHome} onCheckedChange={setFromHome} />
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">{t('cashier.checkout.paymentMethod')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {paymentMethods?.map(pm => (
-                  <button key={pm.id} onClick={() => setPaymentMethodId(pm.id!.toString())} className={cn('p-3 rounded-xl text-xs font-semibold border-2 transition-colors', paymentMethodId === pm.id!.toString() ? 'border-primary bg-primary/5 text-primary' : 'border-muted bg-muted/50 text-muted-foreground')}>
-                    {pm.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">{useDebt ? t('cashier.checkout.amountLabel.debt') : t('cashier.checkout.amountLabel.full')}</p>
-              <Input
-                type="number"
-                inputMode="numeric"
-                value={paymentAmount === '0' ? '' : paymentAmount}
-                onChange={e => { setPaymentAmount(e.target.value || '0'); setIsQuickAdding(true); }}
-                placeholder={t('cashier.checkout.amountPlaceholder')}
-                className="h-12 text-lg font-bold text-center"
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {[1000, 2000, 5000, 10000, 20000, 50000, 100000].map(nom => (
-                  <button
-                    key={nom}
-                    onClick={() => {
-                      if (!isQuickAdding) {
-                        setPaymentAmount(String(nom));
-                        setIsQuickAdding(true);
-                      } else {
-                        setPaymentAmount(prev => String((Number(prev) || 0) + nom));
-                      }
-                    }}
-                    className="flex-1 min-w-[calc(25%-6px)] h-9 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground hover:bg-primary/10 hover:border-primary hover:text-primary active:scale-95 transition-all"
-                  >
-                    {nom >= 1000 ? `${(nom / 1000)}K` : nom}
-                  </button>
-                ))}
-                <button
-                  onClick={() => { setPaymentAmount(total.toString()); setIsQuickAdding(false); }}
-                  className="flex-1 min-w-[calc(25%-6px)] h-9 rounded-lg border border-primary/30 bg-primary/5 text-xs font-semibold text-primary hover:bg-primary/10 active:scale-95 transition-all"
-                >
-                  {t('cashier.checkout.exactMoney')}
-                </button>
-              </div>
-              <button
-                onClick={() => { setPaymentAmount('0'); setIsQuickAdding(false); }}
-                className="w-full text-xs text-muted-foreground hover:text-destructive transition-colors py-1"
-              >
-                {t('cashier.checkout.reset')}
-              </button>
+              {checkout.creditUsed > 0 && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t('cashier.checkout.credit.dueAfterCredit', { credit: rp(checkout.creditUsed), due: rp(checkout.due) })}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -1465,7 +1428,16 @@ export default function Kasir() {
                   customers={customers ?? []}
                   value={customerName}
                   customerId={customerId}
-                  onChange={(name, id) => { setCustomerName(name); setCustomerId(id); }}
+                  onChange={(name, id) => {
+                    setCustomerName(name);
+                    setCustomerId(id);
+                    if (id !== customerId) {
+                      if (useCredit) setPaymentAmount(useDebt ? '0' : total.toString());
+                      setUseCredit(false);
+                      setKeepChange(false);
+                      setKeepAmount('');
+                    }
+                  }}
                   className="flex-1 [&_input]:h-10 [&_input]:text-sm"
                 />
                 <div className="relative flex-[0.7]">
@@ -1486,6 +1458,105 @@ export default function Kasir() {
               />
             </div>
 
+            {selectedCustomer && availableCredit > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/5 p-3">
+                <div className="flex items-start gap-2">
+                  <Wallet className="w-4 h-4 text-success mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold">{t('cashier.checkout.credit.useLabel')}</p>
+                    <p className="text-[10px] text-muted-foreground">{t('cashier.checkout.credit.available', { amount: rp(availableCredit) })}</p>
+                  </div>
+                </div>
+                <Switch checked={useCredit} onCheckedChange={toggleUseCredit} />
+              </div>
+            )}
+
+            {storeSettings?.allowDebt && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+                <div>
+                  <p className="text-sm font-semibold">{t('cashier.checkout.debtLabel')}</p>
+                  <p className="text-[10px] text-muted-foreground">{t('cashier.checkout.debtDesc')}</p>
+                </div>
+                <Switch
+                  checked={useDebt}
+                  onCheckedChange={(checked) => {
+                    setUseDebt(checked);
+                    setKeepChange(false);
+                    setKeepAmount('');
+                    setPaymentAmount(checked ? '0' : String(checkout.due));
+                    setIsQuickAdding(false);
+                  }}
+                />
+              </div>
+            )}
+
+            {cart.some(c => isStockManaged(c.product) && (c.product.stockHome ?? 0) > 0) && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+                <div>
+                  <p className="text-sm font-semibold">{t('cashier.checkout.fromHomeLabel')}</p>
+                  <p className="text-[10px] text-muted-foreground">{t('cashier.checkout.fromHomeDesc')}</p>
+                </div>
+                <Switch checked={fromHome} onCheckedChange={setFromHome} />
+              </div>
+            )}
+
+            {(checkout.due > 0 || paidAmount > 0) && (
+              <>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">{t('cashier.checkout.paymentMethod')}</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {salePaymentMethods.map(pm => (
+                      <button key={pm.id} onClick={() => setPaymentMethodId(pm.id!.toString())} className={cn('p-3 rounded-xl text-xs font-semibold border-2 transition-colors', paymentMethodId === pm.id!.toString() ? 'border-primary bg-primary/5 text-primary' : 'border-muted bg-muted/50 text-muted-foreground')}>
+                        {pm.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">{useDebt ? t('cashier.checkout.amountLabel.debt') : t('cashier.checkout.amountLabel.full')}</p>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    value={paymentAmount === '0' ? '' : paymentAmount}
+                    onChange={e => { setPaymentAmount(e.target.value || '0'); setIsQuickAdding(true); }}
+                    placeholder={t('cashier.checkout.amountPlaceholder')}
+                    className="h-12 text-lg font-bold text-center"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[1000, 2000, 5000, 10000, 20000, 50000, 100000].map(nom => (
+                      <button
+                        key={nom}
+                        onClick={() => {
+                          if (!isQuickAdding) {
+                            setPaymentAmount(String(nom));
+                            setIsQuickAdding(true);
+                          } else {
+                            setPaymentAmount(prev => String((Number(prev) || 0) + nom));
+                          }
+                        }}
+                        className="flex-1 min-w-[calc(25%-6px)] h-9 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground hover:bg-primary/10 hover:border-primary hover:text-primary active:scale-95 transition-all"
+                      >
+                        {nom >= 1000 ? `${(nom / 1000)}K` : nom}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => { setPaymentAmount(String(checkout.due)); setIsQuickAdding(false); }}
+                      className="flex-1 min-w-[calc(25%-6px)] h-9 rounded-lg border border-primary/30 bg-primary/5 text-xs font-semibold text-primary hover:bg-primary/10 active:scale-95 transition-all"
+                    >
+                      {t('cashier.checkout.exactMoney')}
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => { setPaymentAmount('0'); setIsQuickAdding(false); }}
+                    className="w-full text-xs text-muted-foreground hover:text-destructive transition-colors py-1"
+                  >
+                    {t('cashier.checkout.reset')}
+                  </button>
+                </div>
+              </>
+            )}
+
             {useDebt && debtAmount > 0 && (
               <div className="flex justify-between items-center bg-warning/10 p-3 rounded-lg">
                 <div>
@@ -1496,10 +1567,54 @@ export default function Kasir() {
               </div>
             )}
 
-            {paidAmount >= total && (
-              <div className="flex justify-between items-center bg-success/10 p-3 rounded-xl">
-                <span className="text-sm font-medium">{t('cashier.checkout.changeLabel')}</span>
-                <span className="text-lg font-bold text-success">{rp(change)}</span>
+            {!useDebt && checkout.excess > 0 && (
+              <div className="rounded-lg border border-border p-3 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2">
+                    <PiggyBank className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold">{t('cashier.checkout.credit.keepLabel')}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {selectedCustomer
+                          ? t('cashier.checkout.credit.keepDesc', { name: selectedCustomer.name })
+                          : t('cashier.checkout.credit.needCustomer')}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={keepChange && !!selectedCustomer}
+                    disabled={!selectedCustomer}
+                    onCheckedChange={(checked) => { setKeepChange(checked); setKeepAmount(''); }}
+                  />
+                </div>
+                {keepChange && selectedCustomer && (
+                  <div className="space-y-1">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      value={keepAmount}
+                      onChange={e => setKeepAmount(e.target.value)}
+                      placeholder={t('cashier.checkout.credit.keepAmountPlaceholder', { amount: rp(checkout.excess) })}
+                      className="h-10 text-sm"
+                    />
+                    <p className="text-[10px] text-muted-foreground">{t('cashier.checkout.credit.keepAmountHint')}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!useDebt && checkout.ready && (
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-center bg-success/10 p-3 rounded-xl">
+                  <span className="text-sm font-medium">{t('cashier.checkout.changeLabel')}</span>
+                  <span className="text-lg font-bold text-success">{rp(change)}</span>
+                </div>
+                {checkout.creditAdded > 0 && (
+                  <div className="flex justify-between items-center bg-primary/5 p-3 rounded-xl">
+                    <span className="text-sm font-medium">{t('cashier.checkout.credit.toCreditLabel')}</span>
+                    <span className="text-lg font-bold text-primary">{rp(checkout.creditAdded)}</span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1508,8 +1623,8 @@ export default function Kasir() {
               onClick={handleCheckout}
               disabled={
                 useDebt
-                  ? !customerId || paidAmount < 0 || paidAmount > total || (checkoutPaidAmount > 0 && !paymentMethodId)
-                  : !paymentMethodId || paidAmount < total
+                  ? !customerId || paidAmount < 0 || paidAmount > checkout.due || (checkoutPaidAmount > 0 && !paymentMethodId)
+                  : !checkout.ready || (checkoutPaidAmount > 0 && !paymentMethodId)
               }
             >
               <Check className="w-5 h-5 mr-2" />
@@ -1678,70 +1793,12 @@ export default function Kasir() {
           transaction={lastTransaction}
           items={lastTxItems}
           storeSettings={storeSettings}
-          paymentMethodName={
-            lastTransaction.debtAmount
-              ? (lastTransaction.paymentAmount > 0
-                  ? `${paymentMethods?.find(pm => pm.id === lastTransaction.paymentMethodId)?.name || t('cashier.paymentMethod.initialPayment')} + ${t('cashier.paymentMethod.debt')}`
-                  : t('cashier.paymentMethod.debt'))
-              : paymentMethods?.find(pm => pm.id === lastTransaction.paymentMethodId)?.name || t('cashier.paymentMethod.cash')
-          }
+          paymentMethodName={paymentLabel(
+            lastTransaction,
+            (id) => paymentMethods?.find(pm => pm.id === id)?.name || t('cashier.paymentMethod.cash'),
+            { credit: t('cashier.paymentMethod.credit'), debt: t('cashier.paymentMethod.debt') },
+          )}
           cashierName={lastTransaction.createdBy ? allUsers?.find(u => u.id === lastTransaction.createdBy)?.name : undefined}
-        />
-      )}
-
-      {/* Save Bill Confirm Dialog */}
-      <Dialog open={saveConfirmOpen} onOpenChange={setSaveConfirmOpen}>
-        <DialogContent className="max-w-[95vw] md:max-w-md rounded-xl p-6">
-          <DialogHeader>
-            <DialogTitle>{t('cashier.saveConfirmDialog.title')}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 mt-2">
-            <p className="text-sm text-muted-foreground">
-              {t('cashier.saveConfirmDialog.description')}
-            </p>
-            <div className="flex flex-col gap-2">
-              <Button
-                className="w-full h-11 font-semibold"
-                onClick={async () => {
-                  setSaveConfirmOpen(false);
-                  await saveOpenBill(true);
-                }}
-              >
-                <Printer className="w-4 h-4 mr-2" />
-                {t('cashier.buttons.saveAndPrintKitchen')}
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full h-11 font-semibold"
-                onClick={async () => {
-                  setSaveConfirmOpen(false);
-                  await saveOpenBill(false);
-                }}
-              >
-                <Save className="w-4 h-4 mr-2" />
-                {t('cashier.buttons.saveOnly')}
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full h-11 text-muted-foreground"
-                onClick={() => setSaveConfirmOpen(false)}
-              >
-                {t('cashier.buttons.cancel')}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Kitchen Ticket Dialog */}
-      {kitchenTicketTx && (
-        <KitchenTicket
-          open={kitchenTicketOpen}
-          onClose={() => setKitchenTicketOpen(false)}
-          transaction={kitchenTicketTx}
-          items={kitchenTicketItems}
-          storeSettings={storeSettings}
-          cashierName={kitchenTicketTx.createdBy ? allUsers?.find(u => u.id === kitchenTicketTx.createdBy)?.name : undefined}
         />
       )}
 

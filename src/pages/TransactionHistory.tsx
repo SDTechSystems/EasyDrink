@@ -21,6 +21,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTranslation } from 'react-i18next';
 import { CURRENCY_SYMBOL, NUMBER_LOCALE } from '@/lib/currency';
 import { getDateLocale } from '@/i18n';
+import { balanceWithoutTransaction, paymentLabel, reverseTransactionCredit } from '@/lib/customer-account';
 
 export default function TransactionHistory() {
   const { t, i18n } = useTranslation('settings');
@@ -68,6 +69,11 @@ export default function TransactionHistory() {
 
   const getPaymentName = (pmId: number) =>
     paymentMethods?.find(pm => pm.id === pmId)?.name || t('transactionHistory.cashFallback');
+  const txPaymentLabel = (tx: Transaction) => paymentLabel(
+    { ...tx, debtAmount: getDebt(tx.id) ? tx.debtAmount || 1 : 0 },
+    getPaymentName,
+    { credit: t('transactionHistory.badges.credit'), debt: t('transactionHistory.badges.debt') },
+  );
 
   // Auto-open detail if txId is in URL
   const txIdParam = searchParams.get('txId');
@@ -146,6 +152,11 @@ export default function TransactionHistory() {
   const handleDeleteTransaction = async () => {
     if (!selectedTx?.id) return;
     try {
+      if (selectedTx.creditAdded && (await balanceWithoutTransaction(selectedTx)) < 0) {
+        toast.error(t('transactionHistory.toast.creditAlreadyUsed'));
+        setDeleteDialogOpen(false);
+        return;
+      }
       const debt = getDebt(selectedTx.id);
       if (debt?.id) {
         const installmentCount = await db.debtPayments.where('debtId').equals(debt.id).count();
@@ -165,6 +176,7 @@ export default function TransactionHistory() {
           }
         }
       }
+      await reverseTransactionCredit(selectedTx);
       await db.transactionItems.where('transactionId').equals(selectedTx.id).delete();
       await db.transactions.delete(selectedTx.id);
       setDeleteDialogOpen(false);
@@ -407,9 +419,7 @@ export default function TransactionHistory() {
                    <span>
                      {selectedTx.status === 'open'
                        ? '-'
-                       : getDebt(selectedTx.id)
-                         ? `${selectedTx.paymentAmount > 0 ? `${getPaymentName(selectedTx.paymentMethodId)} + ` : ''}${t('transactionHistory.badges.debt')}`
-                         : getPaymentName(selectedTx.paymentMethodId)}
+                       : txPaymentLabel(selectedTx)}
                    </span>
                  </div>
                  {multiUserEnabled && (
@@ -489,12 +499,24 @@ export default function TransactionHistory() {
                       <span className="text-muted-foreground">{t('transactionHistory.detail.paid')}</span>
                       <span>{rp(selectedTx.paymentAmount)}</span>
                     </div>
+                    {selectedTx.creditUsed ? (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">{t('transactionHistory.detail.creditUsed')}</span>
+                        <span className="font-medium">{rp(selectedTx.creditUsed)}</span>
+                      </div>
+                    ) : null}
                     {!getDebt(selectedTx.id) && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">{t('transactionHistory.detail.change')}</span>
                         <span className="text-success font-medium">{rp(selectedTx.change)}</span>
                       </div>
                     )}
+                    {selectedTx.creditAdded ? (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">{t('transactionHistory.detail.creditAdded')}</span>
+                        <span className="text-primary font-medium">{rp(selectedTx.creditAdded)}</span>
+                      </div>
+                    ) : null}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('transactionHistory.detail.profit')}</span>
                       <span className="text-success font-medium">{rp(selectedTx.profit)}</span>
@@ -541,9 +563,7 @@ export default function TransactionHistory() {
           items={getTxItems(selectedTx.id)}
           storeSettings={storeSettings}
           paymentMethodName={
-            getDebt(selectedTx.id)
-              ? `${selectedTx.paymentAmount > 0 ? `${getPaymentName(selectedTx.paymentMethodId)} + ` : ''}${t('transactionHistory.badges.debt')}`
-              : getPaymentName(selectedTx.paymentMethodId)
+            txPaymentLabel(selectedTx)
           }
           cashierName={selectedTx.createdBy ? cashierName(selectedTx.createdBy) : undefined}
         />

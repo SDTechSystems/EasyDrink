@@ -220,3 +220,21 @@ describe('getESCPOSData formatting', () => {
   });
 
 });
+
+describe('getESCPOSData debt total', () => {
+  const tx: Transaction = {
+    subtotal: 10000, discountType: null, discountValue: 0, discountAmount: 0, total: 10000,
+    paymentMethodId: 0, paymentAmount: 0, change: 0, profit: 0, date: new Date('2026-11-30T10:00:00Z'),
+    receiptNumber: 'TX1', status: 'completed', customerId: 1, customerName: 'Ana', debtAmount: 10000,
+  };
+
+  it('prints the customer total debt on debt receipts', () => {
+    const text = getESCPOSData({ transaction: tx, items: [], storeSettings: undefined, paymentMethodName: 'Fiado', customerDebtTotal: 35000, language: 'es' });
+    expect(text).toMatch(/Deuda total:\s+\$\s?35\.000/);
+  });
+
+  it('leaves it out when there is no total', () => {
+    const text = getESCPOSData({ transaction: tx, items: [], storeSettings: undefined, paymentMethodName: 'Fiado', language: 'es' });
+    expect(text).not.toContain('Deuda total');
+  });
+});

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { db, type Debt } from '@/lib/db';
 import {
   allocatePayment, creditBalance, whatsappNumber, normalizeWhatsappUser, whatsappUserUrl, recordCustomerPayment, addCustomerCredit, applyCreditToDebts,
+  computeCheckout, saleCashPaid, applyCheckoutCredit, reverseTransactionCredit, balanceWithoutTransaction,
 } from '@/lib/customer-account';
 
 const debt = (id: number, date: string, remaining: number, status: Debt['status'] = 'unpaid'): Debt => ({
@@ -97,5 +98,76 @@ describe('normalizeWhatsappUser', () => {
   it('arma el enlace con texto opcional', () => {
     expect(whatsappUserUrl('julietalarar')).toBe('https://wa.me/julietalarar');
     expect(whatsappUserUrl('julietalarar', 'Hola Juli')).toBe('https://wa.me/julietalarar?text=Hola%20Juli');
+  });
+});
+
+describe('computeCheckout', () => {
+  const base = { total: 40000, paid: 40000, useDebt: false, availableCredit: 0, useCredit: false, keepAsCredit: 0 };
+
+  it('gives all the change back by default', () => {
+    expect(computeCheckout({ ...base, paid: 50000 })).toMatchObject({ excess: 10000, change: 10000, creditAdded: 0, ready: true });
+  });
+
+  it('keeps all or part of the change as credit', () => {
+    expect(computeCheckout({ ...base, paid: 50000, keepAsCredit: 10000 })).toMatchObject({ change: 0, creditAdded: 10000, cashPaid: 50000 });
+    expect(computeCheckout({ ...base, paid: 50000, keepAsCredit: 3000 })).toMatchObject({ change: 7000, creditAdded: 3000 });
+    expect(computeCheckout({ ...base, paid: 50000, keepAsCredit: 99999 })).toMatchObject({ change: 0, creditAdded: 10000 });
+  });
+
+  it('pays first with the available credit', () => {
+    expect(computeCheckout({ ...base, paid: 30000, availableCredit: 10000, useCredit: true })).toMatchObject({ creditUsed: 10000, due: 30000, change: 0, ready: true });
+    expect(computeCheckout({ ...base, paid: 0, availableCredit: 60000, useCredit: true })).toMatchObject({ creditUsed: 40000, due: 0, ready: true });
+    expect(computeCheckout({ ...base, paid: 20000, availableCredit: 10000, useCredit: true }).ready).toBe(false);
+  });
+
+  it('leaves the rest as debt when selling on credit', () => {
+    expect(computeCheckout({ ...base, paid: 5000, useDebt: true, availableCredit: 10000, useCredit: true })).toMatchObject({ creditUsed: 10000, cashPaid: 5000, debtAmount: 25000, change: 0, creditAdded: 0 });
+  });
+
+  it('counts only what paid the sale in reports', () => {
+    expect(saleCashPaid({ paymentAmount: 50000, total: 40000 })).toBe(40000);
+    expect(saleCashPaid({ paymentAmount: 50000, total: 40000, creditUsed: 10000 })).toBe(30000);
+    expect(saleCashPaid({ paymentAmount: 0, total: 40000, creditUsed: 40000 })).toBe(0);
+  });
+});
+
+describe('credit in a sale', () => {
+  beforeEach(async () => {
+    await db.customers.clear();
+    await db.customers.add({ id: 1, name: 'Ana', phone: '', email: '', address: '', notes: '', createdAt: new Date(), isDeleted: 0, deletedAt: null });
+  });
+
+  it('records credit used and change kept, and undoes them when the sale is deleted', async () => {
+    await addCustomerCredit(1, 5000, 'Inicial');
+    await applyCheckoutCredit({ customerId: 1, transactionId: 7, receiptNumber: 'TX7', creditUsed: 5000, creditAdded: 2000 });
+    expect(creditBalance(await db.customers.get(1))).toBe(2000);
+    await reverseTransactionCredit({ id: 7, customerId: 1, creditUsed: 5000, creditAdded: 2000 });
+    expect(creditBalance(await db.customers.get(1))).toBe(5000);
+  });
+
+  it('refuses to use more credit than the customer has', async () => {
+    await expect(applyCheckoutCredit({ customerId: 1, transactionId: 8, receiptNumber: 'TX8', creditUsed: 1, creditAdded: 0 })).rejects.toThrow();
+  });
+});
+
+describe('balanceWithoutTransaction', () => {
+  it('tells whether deleting a sale would leave a negative balance', async () => {
+    await db.customers.clear();
+    await db.customers.add({ id: 1, name: 'Ana', phone: '', email: '', address: '', notes: '', createdAt: new Date(), isDeleted: 0, deletedAt: null });
+    await applyCheckoutCredit({ customerId: 1, transactionId: 9, receiptNumber: 'TX9', creditUsed: 0, creditAdded: 3000 });
+    await addCustomerCredit(1, -2000, 'Usado');
+    expect(await balanceWithoutTransaction({ id: 9, customerId: 1 })).toBe(-2000);
+  });
+});
+
+describe('customerDebtTotal', () => {
+  it('adds up what the customer still owes across all debts', async () => {
+    const { customerDebtTotal } = await import('@/lib/customer-account');
+    await db.debts.clear();
+    await db.debts.bulkAdd([debt(1, '2026-11-01', 3000), debt(2, '2026-11-10', 5000), debt(3, '2026-11-12', 0, 'paid')]);
+    await db.debts.update(2, { remainingAmount: 2000, status: 'partial' });
+    expect(await customerDebtTotal(1)).toBe(5000);
+    expect(await customerDebtTotal(99)).toBe(0);
+    expect(await customerDebtTotal(undefined)).toBe(0);
   });
 });

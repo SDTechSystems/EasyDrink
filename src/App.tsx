@@ -19,6 +19,7 @@ import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
 import SupplierPage from "./pages/Supplier";
 import CustomersPage from "./pages/Customers";
+import CustomerProfilePage from "./pages/CustomerProfile";
 import StockInPage from "./pages/StockIn";
 import StockOutPage from "./pages/StockOut";
 import TransactionHistory from "./pages/TransactionHistory";
@@ -121,6 +122,14 @@ const App = () => {
                     element={
                       <ErrorBoundary>
                         <CustomersPage />
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/customers/:id"
+                    element={
+                      <ErrorBoundary>
+                        <CustomerProfilePage />
                       </ErrorBoundary>
                     }
                   />

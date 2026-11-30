@@ -232,7 +232,8 @@
     "badges": {
       "open": "Abierta",
       "debt": "Deuda",
-      "paid": "Pagada"
+      "paid": "Pagada",
+      "credit": "Saldo a favor"
     },
     "cashFallback": "Efectivo",
     "detail": {
@@ -263,7 +264,9 @@
       "continueInCashier": "Continuar en la caja",
       "viewReceipt": "Ver e imprimir recibo",
       "delete": "Eliminar transacción",
-      "noDeletePermission": "No tienes permiso para eliminar transacciones"
+      "noDeletePermission": "No tienes permiso para eliminar transacciones",
+      "creditUsed": "Pagado con saldo a favor",
+      "creditAdded": "Cambio dejado como saldo a favor"
     },
     "deleteDialog": {
       "title": "¿Eliminar transacción?",
@@ -275,7 +278,8 @@
     "toast": {
       "hasDebtPayments": "La transacción no se puede eliminar porque ya tiene abonos a la deuda",
       "deleteSuccess": "Transacción eliminada correctamente",
-      "deleteFailed": "No se pudo eliminar la transacción"
+      "deleteFailed": "No se pudo eliminar la transacción",
+      "creditAlreadyUsed": "No se puede borrar: el cliente ya usó el saldo a favor que dejó esta venta"
     }
   },
   "supplier": {
@@ -361,12 +365,8 @@
     "viewDialog": {
       "summary": {
         "totalTransactions": "Total de transacciones",
-        "totalSpent": "Total gastado",
-        "remainingDebt": "Deuda pendiente"
+        "totalSpent": "Total gastado"
       },
-      "openDebts": "Lista de deudas abiertas",
-      "historyTitle": "Historial de transacciones",
-      "loading": "Cargando...",
       "empty": "Aún no hay transacciones"
     },
     "toast": {
@@ -379,7 +379,21 @@
       "unsupported": "Para importar contactos del teléfono, abre la app en Chrome de Android.",
       "result": "Listo: {{updated}} clientes actualizados y {{created}} nuevos",
       "error": "No se pudieron leer los contactos"
-    }
+    },
+    "summary": {
+      "owed": "Te deben",
+      "credit": "Saldo a favor de clientes"
+    },
+    "filters": {
+      "all": "Todos",
+      "debt": "Deben",
+      "credit": "Con saldo"
+    },
+    "badges": {
+      "owes": "Debe {{amount}}",
+      "credit": "Saldo a favor {{amount}}"
+    },
+    "openProfile": "Ver perfil"
   },
   "debts": {
     "locked": {
@@ -782,9 +796,6 @@
     },
     "buttons": {
       "saveBill": "Guardar cuenta",
-      "saveAndPrintKitchen": "Guardar e imprimir comanda",
-      "saveOnly": "Solo guardar",
-      "printKitchen": "Imprimir comanda",
       "pay": "Cobrar",
       "cancelBill": "Cancelar esta cuenta",
       "ok": "Aceptar",
@@ -810,7 +821,18 @@
       "changeLabel": "Cambio",
       "confirmButton": "Confirmar transacción",
       "fromHomeLabel": "Sale del inventario de casa",
-      "fromHomeDesc": "Descuenta estas unidades de lo que tienes en casa"
+      "fromHomeDesc": "Descuenta estas unidades de lo que tienes en casa",
+      "credit": {
+        "dueAfterCredit": "Saldo a favor −{{credit}} · Por pagar {{due}}",
+        "useLabel": "Usar saldo a favor",
+        "available": "Disponible: {{amount}}",
+        "keepLabel": "Dejar el cambio como saldo a favor",
+        "keepDesc": "No devuelves el cambio: queda en la cuenta de {{name}} para su próxima compra",
+        "needCustomer": "Elige o crea el cliente arriba para dejarle el cambio como saldo a favor",
+        "keepAmountPlaceholder": "Todo el cambio ({{amount}})",
+        "keepAmountHint": "Déjalo vacío para dejar todo el cambio, o escribe solo una parte y devuelve el resto",
+        "toCreditLabel": "Queda como saldo a favor"
+      }
     },
     "discountDialog": {
       "title": "Descuento de la transacción",
@@ -861,10 +883,6 @@
       "cancel": "Cancelar",
       "tablePrefix": "Mesa {{number}}"
     },
-    "saveConfirmDialog": {
-      "title": "Guardar cuenta",
-      "description": "¿Deseas imprimir una comanda después de guardar esta cuenta?"
-    },
     "cancelDialog": {
       "title": "¿Cancelar cuenta?",
       "description": "Esta cuenta se eliminará y se restaurará el inventario de los productos.",
@@ -874,7 +892,8 @@
     "paymentMethod": {
       "cash": "Efectivo",
       "debt": "Deuda",
-      "initialPayment": "Pago inicial"
+      "initialPayment": "Pago inicial",
+      "credit": "Saldo a favor"
     },
     "toast": {
       "stockLow": "Inventario insuficiente",
@@ -890,7 +909,10 @@
       "selectCustomerForDebt": "Selecciona un cliente de la lista para transacciones con deuda",
       "paymentAmountRange": "El monto del pago debe estar entre {{symbol}}0 y el total de la transacción",
       "selectPaymentMethod": "Selecciona un método para el pago inicial",
-      "productNotFoundLoadBill": "No se encontró el producto \"{{name}}\""
+      "productNotFoundLoadBill": "No se encontró el producto \"{{name}}\"",
+      "selectCustomerForCredit": "Selecciona un cliente registrado para usar o dejar saldo a favor",
+      "changeToCredit": "{{amount}} quedaron como saldo a favor de {{name}}",
+      "saleForCustomer": "Venta para {{name}}"
     }
   },
   "loginScreen": {
@@ -928,7 +950,6 @@
     "download": "Descargar",
     "share": "Compartir",
     "print": "Imprimir",
-    "printKitchen": "Imprimir comanda",
     "watermarkLine1": "Impreso desde",
     "watermarkLine2": "la app EasyDrink",
     "done": "Listo",
@@ -943,7 +964,10 @@
     },
     "shareTitle": "Recibo {{receiptNumber}}",
     "shareText": "Recibo de {{storeName}}",
-    "whatsappFallback": "*{{storeName}}*\nRecibo: {{receiptNumber}}\nTotal: {{total}}\nFecha: {{date}}"
+    "whatsappFallback": "*{{storeName}}*\nRecibo: {{receiptNumber}}\nTotal: {{total}}\nFecha: {{date}}",
+    "creditUsed": "Saldo a favor usado",
+    "creditAdded": "Nuevo saldo a favor",
+    "customerDebtTotal": "Deuda total"
   },
   "users": {
     "notEnabled": {
@@ -1152,10 +1176,6 @@
     "paperWidthDesc": "58 mm es el rollo pequeño más común; 80 mm es el de las impresoras de mostrador.",
     "previewHint": "Así se verá el recibo con los datos de tu tienda. Guarda para aplicar los cambios."
   },
-  "kitchenTicket": {
-    "title": "Comanda",
-    "done": "Listo"
-  },
   "cloudBackup": {
     "title": "Copia automática en la nube",
     "notConnected": "Desactivada. Tus datos solo están en este teléfono.",
@@ -1283,7 +1303,8 @@
       "creditUsed": "Se usaron {{amount}} del saldo a favor"
     },
     "pendingCount_one": "1 fiado pendiente · desde {{date}}",
-    "pendingCount_other": "{{count}} fiados pendientes · desde {{date}}"
+    "pendingCount_other": "{{count}} fiados pendientes · desde {{date}}",
+    "openProfile": "Ver perfil del cliente"
   },
   "statement": {
     "title": "Estado de cuenta",
@@ -1308,5 +1329,43 @@
     "downloaded": "Imagen guardada",
     "error": "No se pudo crear la imagen",
     "copiedForUser": "Texto copiado. Si el chat se abre vacío, pégalo y envíalo."
+  },
+  "customerProfile": {
+    "notFound": "Este cliente no existe o fue eliminado.",
+    "backToList": "Volver a clientes",
+    "edit": "Editar",
+    "since": "Cliente desde {{date}}",
+    "lastPurchase": "Última compra {{date}}",
+    "actions": {
+      "newSale": "Nueva venta para este cliente",
+      "useCreditOnDebts": "Pagar fiados con saldo",
+      "refundCredit": "Devolver saldo"
+    },
+    "tabs": {
+      "purchases": "Compras",
+      "debts": "Fiados",
+      "credit": "Saldo",
+      "payments": "Abonos"
+    },
+    "badges": {
+      "paidWithCredit": "Pagó con saldo",
+      "changeToCredit": "+{{amount}} a saldo"
+    },
+    "empty": {
+      "debts": "Este cliente nunca ha comprado fiado.",
+      "credit": "Aún no tiene movimientos de saldo a favor."
+    },
+    "creditHelp": "El saldo a favor es dinero que el negocio le debe al cliente. Se usa en la caja al cobrar o para pagar sus fiados.",
+    "paymentNoDebtHint": "No tiene fiados pendientes: todo el abono queda como saldo a favor.",
+    "refund": {
+      "help": "Registra el dinero del saldo a favor que le devuelves al cliente en efectivo. Saldo disponible: {{amount}}.",
+      "save": "Registrar devolución",
+      "defaultNote": "Devolución de saldo en efectivo"
+    },
+    "toast": {
+      "invalidAmount": "Escribe un monto mayor que cero",
+      "notEnoughCredit": "El monto supera el saldo a favor disponible",
+      "refunded": "Se devolvieron {{amount}} del saldo a favor"
+    }
   }
 }
