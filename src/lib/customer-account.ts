@@ -166,6 +166,13 @@ export function computeCheckout(input: CheckoutInput): CheckoutResult {
   return { creditUsed, due, cashPaid: paid, excess, creditAdded, change: excess - creditAdded, debtAmount: 0, ready: paid >= due };
 }
 
+/** Lo que el cliente debe en total sumando todas sus deudas pendientes. */
+export async function customerDebtTotal(customerId: number | undefined): Promise<number> {
+  if (!customerId) return 0;
+  const debts = await db.debts.where('customerId').equals(customerId).toArray();
+  return debts.reduce((sum, d) => sum + (d.status !== 'paid' ? Math.max(0, d.remainingAmount) : 0), 0);
+}
+
 /** Cómo se pagó una venta: "Efectivo", "Saldo a favor + Efectivo", "Efectivo + Fiado"… */
 export function paymentLabel(
   tx: Pick<Transaction, 'paymentAmount' | 'paymentMethodId' | 'creditUsed' | 'debtAmount'>,

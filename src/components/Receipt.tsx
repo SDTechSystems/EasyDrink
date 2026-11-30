@@ -13,6 +13,8 @@ import { Capacitor } from '@capacitor/core';
 import { downloadOrShareFile } from '@/lib/file-utils';
 import { CURRENCY_SYMBOL, NUMBER_LOCALE } from '@/lib/currency';
 import { getDateLocale } from '@/i18n';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { customerDebtTotal } from '@/lib/customer-account';
 
 interface ReceiptProps {
   open: boolean;
@@ -33,6 +35,15 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
   const numberLocale = NUMBER_LOCALE;
 
   const rp = (n: number) => `${CURRENCY_SYMBOL} ${n.toLocaleString(numberLocale)}`;
+
+  // Deuda total del cliente: la que tenía al cerrar la venta; para ventas
+  // fiadas anteriores a este dato se calcula con lo que debe hoy.
+  const isDebtSale = (transaction.debtAmount ?? 0) > 0 && !!transaction.customerId;
+  const liveDebtTotal = useLiveQuery(
+    () => (isDebtSale && transaction.customerDebtTotal == null ? customerDebtTotal(transaction.customerId) : Promise.resolve(undefined)),
+    [isDebtSale, transaction.customerId, transaction.customerDebtTotal],
+  );
+  const debtTotal = isDebtSale ? transaction.customerDebtTotal ?? liveDebtTotal : undefined;
 
   const storeName = storeSettings?.storeName || t('receipt.storeFallback');
   const opts = getReceiptOptions(storeSettings);
@@ -132,6 +143,7 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
       storeSettings, 
       paymentMethodName, 
       cashierName,
+      customerDebtTotal: debtTotal,
       language: i18n.language,
     };
 
@@ -294,6 +306,16 @@ export default function Receipt({ open, onClose, transaction, items, storeSettin
               </div>
             ) : null}
           </div>
+
+          {debtTotal ? (
+            <>
+              <div className="border-t border-dashed border-gray-400 my-2" />
+              <div className="flex justify-between font-bold text-xs">
+                <span>{t('receipt.customerDebtTotal')}</span>
+                <span>{rp(debtTotal)}</span>
+              </div>
+            </>
+          ) : null}
 
           <div className="border-t border-dashed border-gray-400 my-2" />
 

@@ -966,7 +966,8 @@
     "shareText": "Recibo de {{storeName}}",
     "whatsappFallback": "*{{storeName}}*\nRecibo: {{receiptNumber}}\nTotal: {{total}}\nFecha: {{date}}",
     "creditUsed": "Saldo a favor usado",
-    "creditAdded": "Nuevo saldo a favor"
+    "creditAdded": "Nuevo saldo a favor",
+    "customerDebtTotal": "Deuda total"
   },
   "users": {
     "notEnabled": {

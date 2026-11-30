@@ -159,3 +159,15 @@ describe('balanceWithoutTransaction', () => {
     expect(await balanceWithoutTransaction({ id: 9, customerId: 1 })).toBe(-2000);
   });
 });
+
+describe('customerDebtTotal', () => {
+  it('adds up what the customer still owes across all debts', async () => {
+    const { customerDebtTotal } = await import('@/lib/customer-account');
+    await db.debts.clear();
+    await db.debts.bulkAdd([debt(1, '2026-11-01', 3000), debt(2, '2026-11-10', 5000), debt(3, '2026-11-12', 0, 'paid')]);
+    await db.debts.update(2, { remainingAmount: 2000, status: 'partial' });
+    expect(await customerDebtTotal(1)).toBe(5000);
+    expect(await customerDebtTotal(99)).toBe(0);
+    expect(await customerDebtTotal(undefined)).toBe(0);
+  });
+});

@@ -247,7 +247,8 @@
     "verifyTracking": "Escanea para ver tu compra y seguir tu pedido",
     "paymentMethod": "Pago",
     "creditUsed": "Saldo a favor",
-    "creditAdded": "Nuevo saldo a favor"
+    "creditAdded": "Nuevo saldo a favor",
+    "customerDebtTotal": "Deuda total"
   },
   "permissions": {
     "create_transaction": {

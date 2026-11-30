@@ -41,6 +41,7 @@ interface PrintData {
   storeSettings: StoreSettings | undefined;
   paymentMethodName: string;
   cashierName?: string;
+  customerDebtTotal?: number; // deuda total del cliente (recibos de ventas fiadas)
   language?: string;
 }
 
@@ -97,6 +98,7 @@ export const getESCPOSData = ({
   storeSettings,
   paymentMethodName,
   cashierName,
+  customerDebtTotal,
   language,
 }: PrintData): string => {
   const lines: string[] = [];
@@ -149,6 +151,12 @@ export const getESCPOSData = ({
     lines.push(formatRow(`${t('change')}:`, rp(transaction.change)));
   }
   if (transaction.creditAdded) lines.push(formatRow(`${t('creditAdded')}:`, rp(transaction.creditAdded)));
+  if (customerDebtTotal) {
+    lines.push(rule);
+    lines.push('\x1B\x45\x01'); // Negrita
+    lines.push(formatRow(`${t('customerDebtTotal')}:`, rp(customerDebtTotal)));
+    lines.push('\x1B\x45\x00');
+  }
   lines.push(rule);
   lines.push('\x1B\x61\x01'); // Center
   const footer = textLines(opts.footer);

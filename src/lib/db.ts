@@ -210,6 +210,7 @@ export interface Transaction {
   debtAmount?: number; // snapshot hutang awal; 0/undefined = lunas saat checkout
   creditUsed?: number; // parte del total pagada con el saldo a favor del cliente
   creditAdded?: number; // parte del cambio que quedó como saldo a favor del cliente
+  customerDebtTotal?: number; // lo que el cliente debía en total (todas sus deudas) al cerrar esta venta fiada
   soldFromHome?: boolean; // la mercancía salió del inventario de casa
   updatedAt?: Date;
   syncedAt?: Date | null;

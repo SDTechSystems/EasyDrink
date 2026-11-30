@@ -966,7 +966,8 @@
     "shareText": "Receipt from {{storeName}}",
     "whatsappFallback": "*{{storeName}}*\nReceipt: {{receiptNumber}}\nTotal: {{total}}\nDate: {{date}}",
     "creditUsed": "Credit used",
-    "creditAdded": "New credit"
+    "creditAdded": "New credit",
+    "customerDebtTotal": "Total debt"
   },
   "users": {
     "notEnabled": {

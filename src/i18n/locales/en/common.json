@@ -247,7 +247,8 @@
     "verifyTracking": "Scan to see your purchase and track your order",
     "paymentMethod": "Payment",
     "creditUsed": "Credit used",
-    "creditAdded": "New credit"
+    "creditAdded": "New credit",
+    "customerDebtTotal": "Total debt"
   },
   "permissions": {
     "create_transaction": {

@@ -24,7 +24,7 @@ import LockedPage from '@/components/LockedPage';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CURRENCY_SYMBOL, NUMBER_LOCALE } from '@/lib/currency';
 import { getDateLocale } from '@/i18n';
-import { applyCheckoutCredit, computeCheckout, paymentLabel, creditBalance, CREDIT_METHOD_CATEGORY, ensureCreditPaymentMethod } from '@/lib/customer-account';
+import { applyCheckoutCredit, computeCheckout, customerDebtTotal, paymentLabel, creditBalance, CREDIT_METHOD_CATEGORY, ensureCreditPaymentMethod } from '@/lib/customer-account';
 
 interface CartItem {
   product: Product;
@@ -601,6 +601,9 @@ export default function Kasir() {
 
       if (fromHome) await deductHomeStock();
 
+      if (debtAmount > 0) {
+        await db.transactions.update(editingTxId, { customerDebtTotal: await customerDebtTotal(customerId) });
+      }
       const updatedTx = await db.transactions.get(editingTxId);
       await settleCredit(editingTxId, updatedTx?.receiptNumber ?? '');
       toast.success(t('cashier.toast.transactionSuccess', { receiptNumber: updatedTx?.receiptNumber }));
@@ -669,6 +672,10 @@ export default function Kasir() {
       }
       if (fromHome) await deductHomeStock();
       await settleCredit(txId as number, receiptNumber);
+      if (debtAmount > 0) {
+        txData.customerDebtTotal = await customerDebtTotal(customerId);
+        await db.transactions.update(txId as number, { customerDebtTotal: txData.customerDebtTotal });
+      }
 
       toast.success(t('cashier.toast.transactionSuccess', { receiptNumber }));
       setLastTransaction({ ...txData, id: txId as number });
