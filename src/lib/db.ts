@@ -100,6 +100,7 @@ export interface CustomerCreditMovement {
   date: string; // ISO
   amount: number; // positivo: el negocio le debe al cliente; negativo: se usó el saldo
   note?: string;
+  transactionId?: number; // venta en la que se generó o se usó el saldo
 }
 
 export interface Customer {
@@ -207,6 +208,8 @@ export interface Transaction {
   closedAt?: Date;
   createdBy?: number; // userId — kasir pembuat transaksi
   debtAmount?: number; // snapshot hutang awal; 0/undefined = lunas saat checkout
+  creditUsed?: number; // parte del total pagada con el saldo a favor del cliente
+  creditAdded?: number; // parte del cambio que quedó como saldo a favor del cliente
   soldFromHome?: boolean; // la mercancía salió del inventario de casa
   updatedAt?: Date;
   syncedAt?: Date | null;

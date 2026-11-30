@@ -1,4 +1,4 @@
-import { db, type Customer, type CustomerCreditMovement, type Debt, type PaymentMethod } from '@/lib/db';
+import { db, type Customer, type CustomerCreditMovement, type Debt, type PaymentMethod, type Transaction } from '@/lib/db';
 
 /**
  * Cuenta por cliente: une todas sus deudas (una por venta fiada) y su saldo a favor.
@@ -64,8 +64,8 @@ async function applyAllocations(allocations: Allocation[], paymentMethodId: numb
   }
 }
 
-function movement(amount: number, note: string): CustomerCreditMovement {
-  return { id: crypto.randomUUID(), date: new Date().toISOString(), amount, note };
+function movement(amount: number, note: string, transactionId?: number): CustomerCreditMovement {
+  return { id: crypto.randomUUID(), date: new Date().toISOString(), amount, note, ...(transactionId ? { transactionId } : {}) };
 }
 
 /**
@@ -129,6 +129,98 @@ export async function applyCreditToDebts(customerId: number, debts: Debt[], user
     });
   });
   return applied;
+}
+
+export interface CheckoutInput {
+  total: number;
+  paid: number; // lo que entrega el cliente (efectivo, transferencia, etc.)
+  useDebt: boolean; // fiado: lo que falte queda como deuda
+  availableCredit: number; // saldo a favor del cliente antes de la venta
+  useCredit: boolean; // pagar primero con el saldo a favor
+  keepAsCredit: number; // del cambio, cuánto se queda como saldo a favor
+}
+
+export interface CheckoutResult {
+  creditUsed: number; // saldo a favor aplicado a esta venta
+  due: number; // lo que falta pagar después de aplicar el saldo
+  cashPaid: number; // lo que se registra como pago de la venta (paymentAmount)
+  excess: number; // lo que entregó de más
+  creditAdded: number; // parte del excedente que queda como saldo a favor
+  change: number; // cambio que se devuelve en efectivo
+  debtAmount: number; // lo que queda como deuda
+  ready: boolean; // el pago alcanza para cerrar la venta
+}
+
+/** Calcula cómo se paga una venta: saldo a favor, pago, cambio, saldo nuevo y deuda. */
+export function computeCheckout(input: CheckoutInput): CheckoutResult {
+  const total = Math.max(0, Math.round(input.total));
+  const paid = Math.max(0, Math.round(input.paid) || 0);
+  const creditUsed = input.useCredit ? Math.min(Math.max(0, Math.round(input.availableCredit)), total) : 0;
+  const due = total - creditUsed;
+  if (input.useDebt) {
+    const cashPaid = Math.min(paid, due);
+    return { creditUsed, due, cashPaid, excess: 0, creditAdded: 0, change: 0, debtAmount: due - cashPaid, ready: true };
+  }
+  const excess = Math.max(0, paid - due);
+  const creditAdded = Math.min(excess, Math.max(0, Math.round(input.keepAsCredit) || 0));
+  return { creditUsed, due, cashPaid: paid, excess, creditAdded, change: excess - creditAdded, debtAmount: 0, ready: paid >= due };
+}
+
+/** Cómo se pagó una venta: "Efectivo", "Saldo a favor + Efectivo", "Efectivo + Fiado"… */
+export function paymentLabel(
+  tx: Pick<Transaction, 'paymentAmount' | 'paymentMethodId' | 'creditUsed' | 'debtAmount'>,
+  methodName: (id: number) => string,
+  labels: { credit: string; debt: string },
+): string {
+  const parts: string[] = [];
+  if (tx.creditUsed) parts.push(labels.credit);
+  if (tx.paymentAmount > 0) parts.push(methodName(tx.paymentMethodId));
+  if (tx.debtAmount) parts.push(labels.debt);
+  return parts.length ? parts.join(' + ') : methodName(tx.paymentMethodId);
+}
+
+/** Lo que el cliente pagó por la venta sin contar el saldo a favor ni el cambio. */
+export function saleCashPaid(tx: Pick<Transaction, 'paymentAmount' | 'total' | 'creditUsed'>): number {
+  return Math.max(0, Math.min(tx.paymentAmount, tx.total - (tx.creditUsed ?? 0)));
+}
+
+/**
+ * Registra en la cuenta del cliente el saldo a favor que usó en una venta y el
+ * que dejó con el cambio. Debe correr dentro de una transacción que incluya `db.customers`.
+ */
+export async function applyCheckoutCredit(opts: {
+  customerId: number;
+  transactionId: number;
+  receiptNumber: string;
+  creditUsed: number;
+  creditAdded: number;
+}) {
+  if (opts.creditUsed <= 0 && opts.creditAdded <= 0) return;
+  const customer = await db.customers.get(opts.customerId);
+  if (!customer) throw new Error('Cliente no encontrado');
+  if (opts.creditUsed > creditBalance(customer)) throw new Error('Saldo insuficiente');
+  const moves = [...(customer.creditMovements ?? [])];
+  if (opts.creditUsed > 0) moves.push(movement(-opts.creditUsed, `Usado en la venta ${opts.receiptNumber}`, opts.transactionId));
+  if (opts.creditAdded > 0) moves.push(movement(opts.creditAdded, `Cambio de la venta ${opts.receiptNumber}`, opts.transactionId));
+  await db.customers.update(opts.customerId, { creditMovements: moves, updatedAt: new Date() });
+}
+
+/** Saldo que le quedaría al cliente si se deshacen los movimientos de saldo de esa venta. */
+export async function balanceWithoutTransaction(tx: Pick<Transaction, 'id' | 'customerId'>): Promise<number> {
+  if (!tx.id || !tx.customerId) return 0;
+  const customer = await db.customers.get(tx.customerId);
+  return creditBalance({ creditMovements: (customer?.creditMovements ?? []).filter((m) => m.transactionId !== tx.id) });
+}
+
+/** Al borrar una venta, deshace los movimientos de saldo a favor que generó. */
+export async function reverseTransactionCredit(tx: Pick<Transaction, 'id' | 'customerId' | 'creditUsed' | 'creditAdded'>) {
+  if (!tx.id || !tx.customerId || (!tx.creditUsed && !tx.creditAdded)) return;
+  const customer = await db.customers.get(tx.customerId);
+  if (!customer) return;
+  await db.customers.update(tx.customerId, {
+    creditMovements: (customer.creditMovements ?? []).filter((m) => m.transactionId !== tx.id),
+    updatedAt: new Date(),
+  });
 }
 
 /** Número de WhatsApp en formato internacional (Colombia por defecto). */

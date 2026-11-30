@@ -7,6 +7,7 @@ import { db } from '@/lib/db';
 import type { Transaction, Expense, Debt, DebtPayment } from '@/lib/db';
 import i18n, { resolveLanguage } from '@/i18n';
 import { excelAccent } from '@/lib/brand-color';
+import { CREDIT_METHOD_CATEGORY, paymentLabel, saleCashPaid } from '@/lib/customer-account';
 import {
   adjustmentChecker,
   buildInventory,
@@ -167,6 +168,7 @@ export async function exportReportToExcel(rangeStart: Date, rangeEnd: Date): Pro
   // --- Lookup helpers ---
   const paymentName = (id?: number) =>
     paymentMethods.find((p) => p.id === id)?.name ?? t('noPaymentMethod');
+  const creditMethodName = paymentMethods.find((p) => p.category === CREDIT_METHOD_CATEGORY)?.name ?? 'Saldo a favor';
   const categoryName = (id: number) =>
     expenseCategories.find((c) => c.id === id)?.name ?? t('noCategory');
   const cashierName = (id?: number) =>
@@ -187,7 +189,7 @@ export async function exportReportToExcel(rangeStart: Date, rangeEnd: Date): Pro
   const grossMargin = netSales > 0 ? (grossProfit / netSales) * 100 : 0;
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
   const totalCashIn =
-    transactions.reduce((sum, transaction) => sum + Math.min(transaction.paymentAmount, transaction.total), 0) +
+    transactions.reduce((sum, transaction) => sum + saleCashPaid(transaction) + (transaction.creditUsed ?? 0), 0) +
     debtPayments.reduce((sum, payment) => sum + payment.amount, 0);
   const netProfit = grossProfit - totalExpenses;
   const netMargin = netSales > 0 ? (netProfit / netSales) * 100 : 0;
@@ -198,7 +200,15 @@ export async function exportReportToExcel(rangeStart: Date, rangeEnd: Date): Pro
     if (t.paymentAmount <= 0) continue;
     const key = paymentName(t.paymentMethodId);
     const cur = paymentSummary.get(key) ?? { amount: 0, count: 0 };
-    cur.amount += Math.min(t.paymentAmount, t.total);
+    cur.amount += saleCashPaid(t);
+    cur.count += 1;
+    paymentSummary.set(key, cur);
+  }
+  for (const t of transactions) {
+    if (!t.creditUsed) continue;
+    const key = creditMethodName;
+    const cur = paymentSummary.get(key) ?? { amount: 0, count: 0 };
+    cur.amount += t.creditUsed;
     cur.count += 1;
     paymentSummary.set(key, cur);
   }
@@ -301,7 +311,7 @@ export async function exportReportToExcel(rangeStart: Date, rangeEnd: Date): Pro
   buildMonthlySheet(wb, t, months);
   buildGroupSheet(wb, t, t('sheets.byCategory'), t('columns.category'), byCategory, false);
   buildGroupSheet(wb, t, t('sheets.byProduct'), t('columns.product'), byProduct, true);
-  buildTransactionsSheet(wb, t, transactions, { paymentName, cashierName });
+  buildTransactionsSheet(wb, t, transactions, { paymentName, cashierName, creditName: creditMethodName });
   buildItemsSheet(wb, t, saleLines, txById);
   buildPurchasesSheet(wb, t, purchases);
   buildSuppliersSheet(wb, t, bySupplier);
@@ -444,7 +454,7 @@ function buildTransactionsSheet(
   wb: Workbook,
   t: ExportT,
   transactions: Transaction[],
-  helpers: { paymentName: (id?: number) => string; cashierName: (id?: number) => string },
+  helpers: { paymentName: (id?: number) => string; cashierName: (id?: number) => string; creditName: string },
 ) {
   const ws = wb.addWorksheet(t('sheets.transactions'));
   const columns = [
@@ -474,10 +484,8 @@ function buildTransactionsSheet(
       time: format(new Date(t.date), 'HH:mm'),
       customer: t.customerName ?? '-',
       table: t.tableNumber ?? '-',
-      payment: t.debtAmount
-        ? `${t.paymentAmount > 0 ? `${helpers.paymentName(t.paymentMethodId)} + ` : ''}${debtLabel}`
-        : helpers.paymentName(t.paymentMethodId),
-      paid: Math.min(t.paymentAmount, t.total),
+      payment: paymentLabel(t, (id) => helpers.paymentName(id), { credit: helpers.creditName, debt: debtLabel }),
+      paid: saleCashPaid(t) + (t.creditUsed ?? 0),
       debt: t.debtAmount ?? 0,
       cashier: helpers.cashierName(t.createdBy),
       subtotal: t.subtotal,
@@ -491,7 +499,7 @@ function buildTransactionsSheet(
     subtotal: transactions.reduce((s, t) => s + t.subtotal, 0),
     discount: transactions.reduce((s, t) => s + t.discountAmount, 0),
     total: transactions.reduce((s, t) => s + t.total, 0),
-    paid: transactions.reduce((s, t) => s + Math.min(t.paymentAmount, t.total), 0),
+    paid: transactions.reduce((s, t) => s + saleCashPaid(t) + (t.creditUsed ?? 0), 0),
     debt: transactions.reduce((s, t) => s + (t.debtAmount ?? 0), 0),
     profit: transactions.reduce((s, t) => s + t.profit, 0),
   });

@@ -71,6 +71,11 @@
     "skip": "Skip"
   },
   "whatsNewFeatures": {
+    "2026-11-customer-credit": {
+      "title": "Customer credit at the cashier",
+      "description": "When a customer pays too much you can keep all or part of the change as credit, and use it to pay on their next purchase. Each customer now has a profile with purchases, debts, payments and credit, where you can also refund credit or start a sale.",
+      "ctaLabel": "Open customers"
+    },
     "2026-11-receipt-branding": {
       "title": "Your logo, your color and a receipt that fits",
       "description": "In Settings → Receipt upload your whole logo (no cropping), add your tax ID or social media, choose which details to show, the logo size and paper width. In Settings → Theme you can use your exact brand color; Excel files use it too.",
@@ -90,11 +95,6 @@
       "title": "Inventory by CSV",
       "description": "In Products → Inventory CSV download your current inventory or a form to fill in. Upload it to add incoming goods or correct the count, saying what goes to the office and what goes home.",
       "ctaLabel": "Go to products"
-    },
-    "2026-06-kitchen-ticket": {
-      "title": "Print Kitchen Ticket",
-      "description": "You can now print Kitchen Tickets (orders without prices/totals) directly when saving a bill or from the Open Bill list. Features empty check boxes on the right side of each item for manual checking by the kitchen staff.",
-      "ctaLabel": "Open Cashier"
     },
     "2026-06-cashier-layout": {
       "title": "Cashier Layout Grid / Rows",
@@ -202,7 +202,6 @@
     "customer": "Customer",
     "table": "Table",
     "notes": "Notes",
-    "itemNote": "Note",
     "subtotal": "Subtotal",
     "discount": "Discount",
     "total": "TOTAL",
@@ -212,7 +211,6 @@
     "thanks": "Thank you!",
     "watermarkLine1": "Printed From",
     "watermarkLine2": "EasyDrink App",
-    "kitchenTicket": "KITCHEN TICKET",
     "dailyTitle": "DAILY SALES REPORT",
     "period": "Period",
     "txCount": "Transactions",
@@ -247,7 +245,9 @@
     "shipping": "Shipping",
     "verify": "Scan to view your purchase online",
     "verifyTracking": "Scan to see your purchase and track your order",
-    "paymentMethod": "Payment"
+    "paymentMethod": "Payment",
+    "creditUsed": "Credit used",
+    "creditAdded": "New credit"
   },
   "permissions": {
     "create_transaction": {

@@ -71,6 +71,11 @@
     "skip": "Omitir"
   },
   "whatsNewFeatures": {
+    "2026-11-customer-credit": {
+      "title": "Saldo a favor desde la caja",
+      "description": "Al cobrar, si el cliente paga de más puedes dejarle todo o parte del cambio como saldo a favor, y en su próxima compra usarlo para pagar. Cada cliente tiene ahora un perfil con sus compras, fiados, abonos y saldo, desde donde también puedes devolver saldo o empezar una venta.",
+      "ctaLabel": "Ver clientes"
+    },
     "2026-11-receipt-branding": {
       "title": "Tu logo, tu color y un recibo a tu medida",
       "description": "En Ajustes → Recibo sube el logo completo (sin recortes), agrega NIT o redes, elige qué datos mostrar, el tamaño del logo y el ancho del papel. En Ajustes → Tema puedes usar el color exacto de tu marca; los Excel también lo usan.",
@@ -90,11 +95,6 @@
       "title": "Inventario por CSV",
       "description": "En Productos → Inventario CSV descarga tu inventario actual o un formulario para llenarlo. Súbelo para sumar una entrada de mercancía o corregir el conteo, indicando qué va para la oficina y qué para la casa.",
       "ctaLabel": "Ir a productos"
-    },
-    "2026-06-kitchen-ticket": {
-      "title": "Imprimir comanda de cocina",
-      "description": "Ahora puedes imprimir comandas de cocina (pedidos sin precios ni totales) al guardar una cuenta o desde la lista de cuentas abiertas. Incluyen casillas vacías a la derecha de cada ítem para que el personal de cocina las marque a mano.",
-      "ctaLabel": "Abrir caja"
     },
     "2026-06-cashier-layout": {
       "title": "Vista de caja en cuadrícula / filas",
@@ -202,7 +202,6 @@
     "customer": "Cliente",
     "table": "Mesa",
     "notes": "Notas",
-    "itemNote": "Nota",
     "subtotal": "Subtotal",
     "discount": "Descuento",
     "total": "TOTAL",
@@ -212,7 +211,6 @@
     "thanks": "¡Gracias!",
     "watermarkLine1": "Impreso desde la app",
     "watermarkLine2": "EasyDrink",
-    "kitchenTicket": "COMANDA",
     "dailyTitle": "REPORTE DIARIO DE VENTAS",
     "period": "Periodo",
     "txCount": "Transacciones",
@@ -247,7 +245,9 @@
     "shipping": "Envio",
     "verify": "Escanea para ver tu compra en línea",
     "verifyTracking": "Escanea para ver tu compra y seguir tu pedido",
-    "paymentMethod": "Pago"
+    "paymentMethod": "Pago",
+    "creditUsed": "Saldo a favor",
+    "creditAdded": "Nuevo saldo a favor"
   },
   "permissions": {
     "create_transaction": {

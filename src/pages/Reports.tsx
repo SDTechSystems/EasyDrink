@@ -17,6 +17,7 @@ import { printRawNativeBluetooth, getDailyReportESCPOSData, type DailyReportPrin
 import DailyReportReceipt from '@/components/reports/DailyReportReceipt';
 import { useTranslation } from 'react-i18next';
 import { CURRENCY_SYMBOL, NUMBER_LOCALE } from '@/lib/currency';
+import { CREDIT_METHOD_CATEGORY, saleCashPaid } from '@/lib/customer-account';
 import { Link } from 'react-router-dom';
 
 
@@ -80,7 +81,7 @@ export default function Laporan() {
   const totalProfit = transactions?.reduce((s, t) => s + t.profit, 0) ?? 0;
   const txCount = transactions?.length ?? 0;
   const averageTransaction = txCount > 0 ? totalSales / txCount : 0;
-  const initialPayments = transactions?.reduce((sum, transaction) => sum + Math.min(transaction.paymentAmount, transaction.total), 0) ?? 0;
+  const initialPayments = transactions?.reduce((sum, transaction) => sum + saleCashPaid(transaction) + (transaction.creditUsed ?? 0), 0) ?? 0;
   const installmentPayments = debtPayments?.reduce((sum, payment) => sum + payment.amount, 0) ?? 0;
   const totalCashIn = initialPayments + installmentPayments;
 
@@ -148,7 +149,15 @@ export default function Laporan() {
     const method = paymentMethods?.find(p => p.id === t.paymentMethodId);
     const key = t.paymentMethodId ?? 0;
     if (!paymentSummary[key]) paymentSummary[key] = { name: method?.name ?? t('fallbacks.noMethod'), amount: 0, count: 0 };
-    paymentSummary[key].amount += Math.min(t.paymentAmount, t.total);
+    paymentSummary[key].amount += saleCashPaid(t);
+    paymentSummary[key].count += 1;
+  });
+  transactions?.forEach(t => {
+    if (!t.creditUsed) return;
+    const method = paymentMethods?.find(p => p.category === CREDIT_METHOD_CATEGORY);
+    const key = method?.id ?? -1;
+    if (!paymentSummary[key]) paymentSummary[key] = { name: method?.name ?? 'Saldo a favor', amount: 0, count: 0 };
+    paymentSummary[key].amount += t.creditUsed;
     paymentSummary[key].count += 1;
   });
   debtPayments?.forEach((payment) => {

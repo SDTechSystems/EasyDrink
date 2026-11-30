@@ -232,7 +232,8 @@
     "badges": {
       "open": "Open",
       "debt": "Debt",
-      "paid": "Paid"
+      "paid": "Paid",
+      "credit": "Credit"
     },
     "cashFallback": "Cash",
     "detail": {
@@ -263,7 +264,9 @@
       "continueInCashier": "Continue at Cashier",
       "viewReceipt": "View & Print Receipt",
       "delete": "Delete Transaction",
-      "noDeletePermission": "You don't have permission to delete transactions"
+      "noDeletePermission": "You don't have permission to delete transactions",
+      "creditUsed": "Paid with credit",
+      "creditAdded": "Change kept as credit"
     },
     "deleteDialog": {
       "title": "Delete Transaction?",
@@ -275,7 +278,8 @@
     "toast": {
       "hasDebtPayments": "Transaction cannot be deleted because it has debt payments already",
       "deleteSuccess": "Transaction deleted successfully",
-      "deleteFailed": "Failed to delete transaction"
+      "deleteFailed": "Failed to delete transaction",
+      "creditAlreadyUsed": "Can't delete: the customer already used the credit this sale left"
     }
   },
   "supplier": {
@@ -361,12 +365,8 @@
     "viewDialog": {
       "summary": {
         "totalTransactions": "Total Transactions",
-        "totalSpent": "Total Spent",
-        "remainingDebt": "Remaining Debt"
+        "totalSpent": "Total Spent"
       },
-      "openDebts": "Open Debt List",
-      "historyTitle": "Transaction History",
-      "loading": "Loading...",
       "empty": "No transactions yet"
     },
     "toast": {
@@ -379,7 +379,21 @@
       "unsupported": "To import phone contacts, open the app in Chrome on Android.",
       "result": "Done: {{updated}} customers updated and {{created}} new",
       "error": "Contacts could not be read"
-    }
+    },
+    "summary": {
+      "owed": "Owed to you",
+      "credit": "Customer credit"
+    },
+    "filters": {
+      "all": "All",
+      "debt": "Owe",
+      "credit": "With credit"
+    },
+    "badges": {
+      "owes": "Owes {{amount}}",
+      "credit": "Credit {{amount}}"
+    },
+    "openProfile": "Open profile"
   },
   "debts": {
     "locked": {
@@ -782,9 +796,6 @@
     },
     "buttons": {
       "saveBill": "Save Bill",
-      "saveAndPrintKitchen": "Save & Print Kitchen Ticket",
-      "saveOnly": "Save Only",
-      "printKitchen": "Print Kitchen Ticket",
       "pay": "Pay",
       "cancelBill": "Cancel This Bill",
       "ok": "OK",
@@ -810,7 +821,18 @@
       "changeLabel": "Change",
       "confirmButton": "Confirm Transaction",
       "fromHomeLabel": "Taken from home stock",
-      "fromHomeDesc": "Deduct these units from the stock you keep at home"
+      "fromHomeDesc": "Deduct these units from the stock you keep at home",
+      "credit": {
+        "dueAfterCredit": "Credit −{{credit}} · Left to pay {{due}}",
+        "useLabel": "Use customer credit",
+        "available": "Available: {{amount}}",
+        "keepLabel": "Keep the change as credit",
+        "keepDesc": "Don't hand back the change: it stays on {{name}}'s account for the next purchase",
+        "needCustomer": "Pick or create the customer above to keep the change as credit",
+        "keepAmountPlaceholder": "All the change ({{amount}})",
+        "keepAmountHint": "Leave it empty to keep all the change, or type part of it and hand back the rest",
+        "toCreditLabel": "Kept as credit"
+      }
     },
     "discountDialog": {
       "title": "Transaction Discount",
@@ -861,10 +883,6 @@
       "cancel": "Cancel",
       "tablePrefix": "Table {{number}}"
     },
-    "saveConfirmDialog": {
-      "title": "Save Bill",
-      "description": "Would you like to print a Kitchen Ticket after saving this bill?"
-    },
     "cancelDialog": {
       "title": "Cancel Bill?",
       "description": "This bill will be deleted and product stock will be restored.",
@@ -874,7 +892,8 @@
     "paymentMethod": {
       "cash": "Cash",
       "debt": "Debt",
-      "initialPayment": "Initial payment"
+      "initialPayment": "Initial payment",
+      "credit": "Credit"
     },
     "toast": {
       "stockLow": "Insufficient stock",
@@ -890,7 +909,10 @@
       "selectCustomerForDebt": "Select a customer from the list for debt transactions",
       "paymentAmountRange": "Payment amount must be between {{symbol}}0 and the transaction total",
       "selectPaymentMethod": "Select a method for the initial payment",
-      "productNotFoundLoadBill": "Product \"{{name}}\" not found"
+      "productNotFoundLoadBill": "Product \"{{name}}\" not found",
+      "selectCustomerForCredit": "Select a saved customer to use or keep credit",
+      "changeToCredit": "{{amount}} kept as credit for {{name}}",
+      "saleForCustomer": "Sale for {{name}}"
     }
   },
   "loginScreen": {
@@ -928,7 +950,6 @@
     "download": "Download",
     "share": "Share",
     "print": "Print",
-    "printKitchen": "Print Kitchen",
     "watermarkLine1": "Printed From",
     "watermarkLine2": "EasyDrink App",
     "done": "Done",
@@ -943,7 +964,9 @@
     },
     "shareTitle": "Receipt {{receiptNumber}}",
     "shareText": "Receipt from {{storeName}}",
-    "whatsappFallback": "*{{storeName}}*\nReceipt: {{receiptNumber}}\nTotal: {{total}}\nDate: {{date}}"
+    "whatsappFallback": "*{{storeName}}*\nReceipt: {{receiptNumber}}\nTotal: {{total}}\nDate: {{date}}",
+    "creditUsed": "Credit used",
+    "creditAdded": "New credit"
   },
   "users": {
     "notEnabled": {
@@ -1152,10 +1175,6 @@
     "paperWidthDesc": "58 mm is the most common small roll; 80 mm is used by counter printers.",
     "previewHint": "This is how the receipt will look with your store's details. Save to apply the changes."
   },
-  "kitchenTicket": {
-    "title": "Kitchen Ticket",
-    "done": "Done"
-  },
   "cloudBackup": {
     "title": "Automatic cloud backup",
     "notConnected": "Off. Your data is only on this phone.",
@@ -1283,7 +1302,8 @@
       "creditUsed": "{{amount}} of credit used"
     },
     "pendingCount_one": "1 unpaid purchase · since {{date}}",
-    "pendingCount_other": "{{count}} unpaid purchases · since {{date}}"
+    "pendingCount_other": "{{count}} unpaid purchases · since {{date}}",
+    "openProfile": "Open customer profile"
   },
   "statement": {
     "title": "Account statement",
@@ -1308,5 +1328,43 @@
     "downloaded": "Image saved",
     "error": "The image could not be created",
     "copiedForUser": "Text copied. If the chat opens empty, paste it and send."
+  },
+  "customerProfile": {
+    "notFound": "This customer doesn't exist or was deleted.",
+    "backToList": "Back to customers",
+    "edit": "Edit",
+    "since": "Customer since {{date}}",
+    "lastPurchase": "Last purchase {{date}}",
+    "actions": {
+      "newSale": "New sale for this customer",
+      "useCreditOnDebts": "Pay debts with credit",
+      "refundCredit": "Refund credit"
+    },
+    "tabs": {
+      "purchases": "Purchases",
+      "debts": "Debts",
+      "credit": "Credit",
+      "payments": "Payments"
+    },
+    "badges": {
+      "paidWithCredit": "Paid with credit",
+      "changeToCredit": "+{{amount}} to credit"
+    },
+    "empty": {
+      "debts": "This customer has never bought on credit.",
+      "credit": "No credit movements yet."
+    },
+    "creditHelp": "Credit is money the business owes the customer. Use it at the cashier or to pay their debts.",
+    "paymentNoDebtHint": "No pending debts: the whole payment becomes credit.",
+    "refund": {
+      "help": "Record credit you hand back to the customer in cash. Available: {{amount}}.",
+      "save": "Record refund",
+      "defaultNote": "Credit refunded in cash"
+    },
+    "toast": {
+      "invalidAmount": "Enter an amount greater than zero",
+      "notEnoughCredit": "The amount is more than the available credit",
+      "refunded": "{{amount}} of credit refunded"
+    }
   }
 }

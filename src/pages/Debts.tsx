@@ -327,6 +327,11 @@ export default function DebtsPage() {
                     </Button>
                   )}
                 </div>
+                {selected.customer?.id && (
+                  <Button variant="ghost" className="w-full h-9 gap-1.5 text-xs" onClick={() => navigate(`/customers/${selected.customer!.id}`)}>
+                    <UserRound className="w-4 h-4" /> {t('debtsAccount.openProfile')}
+                  </Button>
+                )}
                 {!selected.customer && <p className="text-[11px] text-muted-foreground">{t('debtsAccount.noCustomerHint')}</p>}
 
                 <div className="space-y-2">
