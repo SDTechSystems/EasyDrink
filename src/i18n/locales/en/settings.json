@@ -475,9 +475,9 @@
       "productLabel": "Product *",
       "supplierLabel": "Supplier *",
       "quantityLabel": "Quantity *",
-      "quantityPlaceholder": "10",
+      "quantityPlaceholder": "Enter quantity",
       "buyPriceLabel": "Buy Price/Unit *",
-      "buyPricePlaceholder": "5000",
+      "buyPricePlaceholder": "Enter price",
       "notesLabel": "Notes",
       "notesPlaceholder": "Optional",
       "total": "Total: $ {{amount}}",
@@ -509,7 +509,7 @@
       "title": "Add Stock Out",
       "productLabel": "Product *",
       "quantityLabel": "Quantity *",
-      "quantityPlaceholder": "1",
+      "quantityPlaceholder": "Enter quantity",
       "reasonLabel": "Reason *",
       "reasonPlaceholder": "Select",
       "notesLabel": "Notes",
@@ -573,7 +573,7 @@
       "categoryLabel": "Category *",
       "categoryPlaceholder": "Select category",
       "amountLabel": "Amount *",
-      "amountPlaceholder": "50000",
+      "amountPlaceholder": "Enter amount",
       "dateLabel": "Date *",
       "methodLabel": "Payment Method *",
       "methodPlaceholder": "Select method",
@@ -846,8 +846,8 @@
         "percentage": "Discount Percentage"
       },
       "placeholder": {
-        "nominal": "e.g. 5000",
-        "percentage": "e.g. 10"
+        "nominal": "Enter discount amount",
+        "percentage": "Enter percentage"
       },
       "percentPreview": "= {{symbol}} {{amount}} of {{symbol}} {{subtotal}}",
       "delete": "Delete",
@@ -866,8 +866,8 @@
         "percentage": "Discount Percentage"
       },
       "placeholder": {
-        "nominal": "e.g. 5000",
-        "percentage": "e.g. 10"
+        "nominal": "Enter discount amount",
+        "percentage": "Enter percentage"
       },
       "cappedPreview": {
         "exceeds": "Automatically capped to {{cap}}",
