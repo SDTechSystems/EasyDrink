@@ -475,9 +475,9 @@
       "productLabel": "Producto *",
       "supplierLabel": "Proveedor *",
       "quantityLabel": "Cantidad *",
-      "quantityPlaceholder": "10",
+      "quantityPlaceholder": "Escribe la cantidad",
       "buyPriceLabel": "Precio de compra/unidad *",
-      "buyPricePlaceholder": "5000",
+      "buyPricePlaceholder": "Escribe el precio",
       "notesLabel": "Notas",
       "notesPlaceholder": "Opcional",
       "total": "Total: $ {{amount}}",
@@ -509,7 +509,7 @@
       "title": "Agregar salida de inventario",
       "productLabel": "Producto *",
       "quantityLabel": "Cantidad *",
-      "quantityPlaceholder": "1",
+      "quantityPlaceholder": "Escribe la cantidad",
       "reasonLabel": "Motivo *",
       "reasonPlaceholder": "Selecciona",
       "notesLabel": "Notas",
@@ -573,7 +573,7 @@
       "categoryLabel": "Categoría *",
       "categoryPlaceholder": "Selecciona una categoría",
       "amountLabel": "Monto *",
-      "amountPlaceholder": "50000",
+      "amountPlaceholder": "Escribe el monto",
       "dateLabel": "Fecha *",
       "methodLabel": "Método de pago *",
       "methodPlaceholder": "Selecciona un método",
@@ -846,8 +846,8 @@
         "percentage": "Porcentaje de descuento"
       },
       "placeholder": {
-        "nominal": "p. ej. 5000",
-        "percentage": "p. ej. 10"
+        "nominal": "Escribe el valor del descuento",
+        "percentage": "Escribe el porcentaje"
       },
       "percentPreview": "= {{symbol}} {{amount}} de {{symbol}} {{subtotal}}",
       "delete": "Eliminar",
@@ -866,8 +866,8 @@
         "percentage": "Porcentaje de descuento"
       },
       "placeholder": {
-        "nominal": "p. ej. 5000",
-        "percentage": "p. ej. 10"
+        "nominal": "Escribe el valor del descuento",
+        "percentage": "Escribe el porcentaje"
       },
       "cappedPreview": {
         "exceeds": "Limitado automáticamente a {{cap}}",
